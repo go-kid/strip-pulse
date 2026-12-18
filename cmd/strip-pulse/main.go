@@ -18,7 +18,7 @@ import (
 	"github.com/go-kid/strip-pulse/internal/stripui"
 )
 
-var version = "0.1.0-dev"
+var version = "0.2.0-dev"
 
 var (
 	colBg     = s.Hex("#080d12")
@@ -381,10 +381,11 @@ func main() {
 	screenshot := flag.String("screenshot", "", "save a PNG self-screenshot of the window to this path")
 	screenshotDelay := flag.Duration("screenshot-delay", 3*time.Second, "wait this long before --screenshot")
 	exitAfter := flag.Duration("exit-after", 0, "quit after this duration; 0 runs until Esc")
+	openSettingsOnStart := flag.Bool("open-settings", false, "open the settings window after startup (useful for tests)")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Strip Pulse %s — MyGo native dashboard for a wide secondary display.\n\n", version)
 		fmt.Fprintln(flag.CommandLine.Output(), "Usage: strip-pulse [flags]")
-		fmt.Fprintln(flag.CommandLine.Output(), "\nPress Esc in the window to quit.")
+		fmt.Fprintln(flag.CommandLine.Output(), "\nPress Esc in the dashboard to quit, or Esc in Settings to close that window.")
 		fmt.Fprintln(flag.CommandLine.Output(), "\nFlags:")
 		flag.PrintDefaults()
 	}
@@ -412,6 +413,8 @@ func main() {
 		return
 	}
 
+	mygo.Theme.SetSource(mygo.ThemeDark)
+
 	sampler := pulse.NewSampler()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -437,6 +440,13 @@ func main() {
 		})
 		win.OnClosed(cancel)
 		stripui.CaptureAfter(win, *screenshot, *screenshotDelay)
+
+		autostart.Set(readOpenAtLogin())
+		log.Printf("open at login initial=%v", autostart.Peek())
+		setupTray()
+		if *openSettingsOnStart {
+			openSettings()
+		}
 		if *exitAfter > 0 {
 			time.AfterFunc(*exitAfter, mygo.App.Quit)
 		}
