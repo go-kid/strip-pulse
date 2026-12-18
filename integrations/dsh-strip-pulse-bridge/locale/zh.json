@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Strip Pulse 桥接",
+    "description": "把正在运行或刚完成不久的 DSH 会话提供给 Strip Pulse，并处理点击气泡打开会话的请求。"
+  }
+}

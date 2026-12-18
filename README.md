@@ -31,6 +31,7 @@ Both absolute CPU figures are tiny; the real costs of the WebView2 option are 31
 - Next-hour countdown and hourly progress; weekend and next-year countdowns.
 - London, New York, San Francisco and Tokyo world clocks.
 - Automatic placement on the largest non-primary display with aspect ratio >= 2.5. Manual display selection is available.
+- Optional [DSH](https://github.com/deepseek-ai/deepseek-harness) integration: when the local DSH bridge reports running or recently finished sessions, clickable task bubbles appear in the top bar between the STRIP PULSE brand and the status pills.
 - Fully local, read-only telemetry. No network access, accounts, telemetry upload or external resources.
 - Notification-area tray icon with a right-click menu: **设置** (Settings) and **退出** (Quit).
 - Independent **Settings** window with a left section menu and a right settings pane. The first section is **通用** → **开机自启** (launch at Windows login), saved immediately through MyGo's native App.SetOpenAtLogin.
@@ -39,10 +40,11 @@ Both absolute CPU figures are tiny; the real costs of the WebView2 option are 31
 
 ## Requirements
 
-- Windows 10 or Windows 11 x64 (telemetry is Windows-specific in 0.2).
+- Windows 10 or Windows 11 x64 (telemetry is Windows-specific in 0.3).
 - Go **1.27.3 or newer** to build. With the default GOTOOLCHAIN=auto, an older installed Go can download it automatically.
 - An NVIDIA GPU is optional: without nvidia-smi the GPU tile shows an unavailable state and the rest still works.
 - No WebView2, Bun, Node, Python or C toolchain is needed at runtime.
+- DSH Desktop is optional. The task bubbles require the companion bridge bundle below (written for DSH 0.3.0-rc.4) and its local token. Without it the dashboard runs exactly as before.
 
 ## Build and run
 
@@ -50,12 +52,12 @@ Both absolute CPU figures are tiny; the real costs of the WebView2 option are 31
 cd strip-pulse
 .\scripts\build.ps1                    # builds bin\strip-pulse.exe and runs the tests
 # or explicitly
-go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.version=0.2.0" -o bin\strip-pulse.exe ./cmd/strip-pulse
+go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.version=0.3.0" -o bin\strip-pulse.exe ./cmd/strip-pulse
 
 .\bin\strip-pulse.exe                  # auto-selects the strip display
 ~~~
 
-Run it from a terminal or a shortcut. The built binary is a Windows GUI-subsystem executable, so no console window opens. An unversioned build reports 0.2.0-dev; pass -Version 0.2.0 to scripts\build.ps1 for a release build.
+Run it from a terminal or a shortcut. The built binary is a Windows GUI-subsystem executable, so no console window opens. An unversioned build reports 0.3.0-dev; pass -Version 0.3.0 to scripts\build.ps1 for a release build.
 
 > **Do not build this as a console executable for daily use.** A console build starts a terminal alongside the dashboard. For local development, go run ./cmd/strip-pulse is fine.
 
@@ -71,6 +73,8 @@ Run it from a terminal or a shortcut. The built binary is a Windows GUI-subsyste
 | <code>--screenshot-delay 3s</code> | Delay before the screenshot (default 3s). |
 | <code>--exit-after 30s</code> | Quit after a duration; 0 (default) runs until Esc or window close. Handy for smoke checks. |
 | <code>--open-settings</code> | Open the Settings window after startup (handy for automation and screenshots). |
+| <code>--dsh-bridge-url URL</code> | DSH bridge base URL (default http://127.0.0.1:47320). An empty value disables DSH bubbles. |
+| <code>--dsh-token-file PATH</code> | Bearer-token file. Default: $DSH_HOME/strip-pulse-bridge.token, else ~/.dsh/strip-pulse-bridge.token. |
 
 Example: list displays and pin the strip display explicitly:
 
@@ -92,12 +96,30 @@ Strip Pulse adds a monochrome pulse-display icon to the notification area. Right
 
 Settings changes apply immediately: no Apply button or restart is needed. Esc in the settings window closes it.
 
+## DSH integration
+
+When the optional companion bundle is installed, Strip Pulse shows DSH sessions that are running or have just finished. Their labels appear as clickable bubbles in the empty top-bar space between the brand and the status pills:
+
+![DSH session bubbles in the Strip Pulse top bar](docs/screenshots/dsh-bubbles.png)
+
+- Running sessions have a lime dot and are listed first.
+- Finished sessions stay visible for two minutes with a teal dot (`recentSeconds`).
+- At most three task bubbles are shown; `+N` indicates more.
+- Clicking a bubble asks DSH to select that conversation and brings the DSH window to the foreground. `+N` only brings DSH forward.
+- With no running or recent sessions the whole group disappears. The poller never blocks the dashboard and the app remains fully usable if the bridge is unavailable.
+
+The bridge is [integrations/dsh-strip-pulse-bridge](integrations/dsh-strip-pulse-bridge/README.md): a loopback-only DSH bundle with a Host half and a small Client half. Install it from DSH **Plugins → Add plugin** by local directory, then create the shared token file at `%USERPROFILE%\.dsh\strip-pulse-bridge.token` (or `$DSH_HOME/strip-pulse-bridge.token`). Full endpoints, data contract and installation steps are in [docs/dsh-integration.md](docs/dsh-integration.md).
+
+The bridge uses DSH 0.3's typed Session list and `ctx.uiWorkspace.openSession`; check it after a DSH upgrade. Without the bridge or token, Strip Pulse logs that DSH bubbles are disabled and continues normally.
+
 ## How it works
 
 ```
-cmd/strip-pulse/         CLI flags, lifecycle, tray icon/menu, settings window, dashboard ui.View
+cmd/strip-pulse/         CLI flags, lifecycle, tray icon/menu, settings window, dashboard ui.View, DSH bubbles
 cmd/strip-pulse/assets/  64×64 monochrome template tray icon PNG
 internal/pulse/          platform telemetry -> comparable immutable Snapshot, 1 s sampler
+internal/dshclient/      authenticated client for the DSH loopback bridge (/active, /open)
+integrations/dsh-strip-pulse-bridge/  DSH Host + Client bundle (the bridge itself)
 internal/stripui/        display picker, WindowOptions, log, self-capture
 docs/                    architecture, performance evidence, benchmark raw data
 ```
@@ -105,6 +127,7 @@ docs/                    architecture, performance evidence, benchmark raw data
 - A single sampler goroutine refreshes a Snapshot every second. A UI goroutine reads it and posts Signal.Set through win.Update (the UI-thread safe path).
 - Every changing text, bar width and chart point is a bound property/signal, so only the affected elements re-layout and repaint.
 - GPU data is refreshed every 2 s through nvidia-smi with a hidden child window.
+- A second goroutine polls the DSH bridge once per second. The comparable bubble snapshot contains only Session id, title and state; the bridge sorts running sessions first. Bubble clicks queue an open-session request before focusing DSH.
 - Keyboard/exit: Esc in the dashboard quits; Esc in Settings closes that window; the tray's **退出** quits from anywhere.
 
 More detail: [docs/architecture.md](docs/architecture.md).
@@ -117,16 +140,16 @@ go vet ./...
 gofmt -w .
 ~~~
 
-Tests do not open a window: internal/pulse covers snapshot derivation and a live sampler; cmd/strip-pulse renders both native views with ui.NewTester, checks the tray menu and template icon, and exercises the autostart checkbox success/failure paths with a stubbed login-item API.
+Tests do not open a window: internal/pulse covers snapshot derivation and a live sampler; internal/dshclient covers authenticated /active reads and /open requests against httptest; cmd/strip-pulse renders the views with ui.NewTester, checks the tray menu/icon and DSH bubbles/click actions, and exercises the autostart checkbox success/failure paths with a stubbed login-item API.
 
 CI is a Windows GitHub Actions job: gofmt, vet, test and a GUI-subsystem build ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 ## Status and roadmap
 
-0.2 adds the tray icon, separate settings window and General / launch-at-login checkbox. It is still an early public release focused on the 3840×1100 (DIP 2194×629 at 175%) 49-inch strip display used for the experiment; that is the layout the screenshot shows. The view already grows with the window, but automatic DIP scaling for arbitrary strip sizes is not implemented yet.
+0.3 adds live DSH session bubbles and click-to-open the matching conversation, building on 0.2's tray, settings window and launch-at-login checkbox. It is still an early public release focused on the 3840×1100 (DIP 2194×629 at 175%) 49-inch strip display used for the experiment; that is the layout the screenshot shows. The view already grows with the window, but automatic DIP scaling for arbitrary strip sizes is not implemented yet.
 
-- Settings file (refresh interval, selected display, accent, clock/timezone settings, hide tiles).
-- More settings (refresh interval, selected display, accent, clock/timezone settings, hide tiles), installer/signing, auto-update through MyGo's desktop APIs.
+- More settings (refresh interval, selected display, accent, clock/timezone settings, hide tiles, DSH bubble limits), installer/signing, auto-update through MyGo's desktop APIs.
+- Revalidate the local DSH bridge contract after DSH upgrades (built for 0.3.0-rc.4).
 - Cross-platform telemetry (macOS / Linux) and scaling for other ultrawide resolutions.
 - Optional energy saving: pause or slow the chart when the display is asleep.
 

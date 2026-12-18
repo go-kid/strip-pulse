@@ -14,11 +14,12 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/go-kid/strip-pulse/internal/dshclient"
 	"github.com/go-kid/strip-pulse/internal/pulse"
 	"github.com/go-kid/strip-pulse/internal/stripui"
 )
 
-var version = "0.2.0-dev"
+var version = "0.3.0-dev"
 
 var (
 	colBg     = s.Hex("#080d12")
@@ -64,7 +65,7 @@ func pill(label string, accent s.Color) {
 	})
 }
 
-func header(mode string) {
+func header(mode string, dsh *dshUI) {
 	ui.Row().Style(s.Width(s.Fill), s.Height(30), s.Align(s.Center), s.Gap(12)).Children(func() {
 		ui.Row().Style(s.Width(32), s.Height(26), s.Padding(5, 6), s.Gap(2), s.Radius(8), s.Background(s.Hex("#0d171d")), s.BorderWidth(1), s.BorderColor(s.Hex("#31434d")), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Box().Style(s.Width(3), s.Height(9), s.Radius(1), s.Background(colLime))
@@ -75,6 +76,8 @@ func header(mode string) {
 		ui.Text("STRIP PULSE").Style(numFont, s.FontSize(16), s.FontWeight(s.Bold), s.LetterSpacing(2.5), s.TextColor(colText), s.NoWrap(true))
 		ui.Box().Style(s.Width(1), s.Height(14), s.Background(s.Hex("#33424c")))
 		ui.Text("长条屏驾驶舱").Style(s.FontSize(13), s.LetterSpacing(1.2), s.TextColor(colMuted), s.NoWrap(true))
+		ui.Spacer()
+		dshHeader(dsh)
 		ui.Spacer()
 		pill("本机数据 · 1 秒刷新", colLime)
 		pill("MYGO · "+mode, colPurple)
@@ -357,13 +360,13 @@ func aheadPanel(snap *ui.Signal[pulse.Snapshot]) {
 	})
 }
 
-func view(snap *ui.Signal[pulse.Snapshot]) {
+func view(snap *ui.Signal[pulse.Snapshot], dsh *dshUI) {
 	ui.Shortcut(0, ui.KeyEscape, func() { mygo.App.Quit() })
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.Background(colBg),
 		s.Padding(32, 44, 24, 44), s.Gap(14), s.Font("Microsoft YaHei UI, Segoe UI"),
 	).Children(func() {
-		header("NATIVE UI")
+		header("NATIVE UI", dsh)
 		ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.Gap(22), s.Align(s.Stretch)).Children(func() {
 			timePanel(snap)
 			vitalsPanel(snap)
@@ -382,6 +385,8 @@ func main() {
 	screenshotDelay := flag.Duration("screenshot-delay", 3*time.Second, "wait this long before --screenshot")
 	exitAfter := flag.Duration("exit-after", 0, "quit after this duration; 0 runs until Esc")
 	openSettingsOnStart := flag.Bool("open-settings", false, "open the settings window after startup (useful for tests)")
+	dshBridgeURL := flag.String("dsh-bridge-url", dshclient.DefaultBaseURL, "DSH Strip Pulse bridge URL; empty disables DSH bubbles")
+	dshTokenFile := flag.String("dsh-token-file", "", "DSH bridge bearer token file (default: $DSH_HOME/strip-pulse-bridge.token or ~/.dsh/strip-pulse-bridge.token)")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Strip Pulse %s — MyGo native dashboard for a wide secondary display.\n\n", version)
 		fmt.Fprintln(flag.CommandLine.Output(), "Usage: strip-pulse [flags]")
@@ -420,6 +425,7 @@ func main() {
 	defer cancel()
 	go sampler.Run(ctx)
 	snap := ui.NewSignal(sampler.Snapshot())
+	dsh := newDSHUI()
 
 	mygo.App.WhenReady(func() {
 		d, err := stripui.PickDisplay(*displayChoice)
@@ -432,7 +438,7 @@ func main() {
 		log.Printf("display selected id=%d label=%q position=%d,%d size=%dx%d scale=%.3f", d.ID, d.Label, b.X, b.Y, b.Width, b.Height, d.ScaleFactor)
 
 		opts := stripui.WindowOptions("Strip Pulse", d)
-		opts.Content = ui.View(func() { view(snap) })
+		opts.Content = ui.View(func() { view(snap, dsh) })
 		win := mygo.NewWindow(opts)
 		win.OnShow(func() {
 			wb := win.Bounds()
@@ -444,6 +450,7 @@ func main() {
 		autostart.Set(readOpenAtLogin())
 		log.Printf("open at login initial=%v", autostart.Peek())
 		setupTray()
+		dsh.attachBridge(*dshBridgeURL, *dshTokenFile, win, ctx)
 		if *openSettingsOnStart {
 			openSettings()
 		}

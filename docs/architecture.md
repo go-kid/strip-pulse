@@ -1,6 +1,6 @@
 # Architecture
 
-Strip Pulse is deliberately small: one executable, three internal seams, no runtime services.
+Strip Pulse is deliberately small: one executable, a few internal seams, no runtime services, and an optional DSH bridge bundle.
 
 ~~~text
 Win32 CPU / memory APIs ─┐
@@ -13,6 +13,9 @@ world clocks / calendar  ┘                               │
                                                           └── Draw + Repaint (60 s CPU/GPU sparkline)
 
 mygo.Screen.Displays() ──> internal/stripui.PickDisplay ──> WindowOptions (borderless kiosk)
+
+DSH Host bridge /active ──> internal/dshclient poller ──> header bubble signal
+header bubble click ──> POST /open ──> DSH Client polls ──> ctx.uiWorkspace.openSession
 ~~~
 
 ## Packages
@@ -22,6 +25,8 @@ mygo.Screen.Displays() ──> internal/stripui.PickDisplay ──> WindowOption
 | cmd/strip-pulse | CLI flags, lifecycle, the dashboard `ui.View`, tray icon/menu, and the independent Settings window. |
 | internal/pulse | A 1 s telemetry sampler and one comparable Snapshot value. Contains Windows CPU/memory reads, nvidia-smi polling, calendar/world-clock derivation and 60-sample CPU/GPU history. No MyGo import, easy to test. |
 | internal/stripui | Display listing/picking, borderless WindowOptions, log file setup, `Window.CapturePage` self-screenshot helper. |
+| internal/dshclient | Authenticated client for the DSH loopback bridge: `GET /active` and `POST /open`; standard library only. |
+| integrations/dsh-strip-pulse-bridge | Optional DSH Host + Client bundle: lists running/recent Sessions, keeps the token-protected loopback endpoint, passes a pending open request to `ctx.uiWorkspace.openSession`. |
 
 ## Data flow and thread model
 
@@ -47,7 +52,7 @@ mygo.Screen.Displays() ──> internal/stripui.PickDisplay ──> WindowOption
 
 ## Lifecycle and safety
 
-- Esc in the dashboard is registered with `ui.Shortcut` and calls `mygo.App.Quit`; closing the window cancels the context and stops both tickers. Esc in Settings closes only the settings window.
+- Esc in the dashboard is registered with `ui.Shortcut` and calls `mygo.App.Quit`; closing the window cancels the context and stops the sampler, UI timer and DSH poller. Esc in Settings closes only the settings window.
 - `--exit-after` schedules `mygo.App.Quit` for smoke tests and screenshots.
 - `--log PATH` redirects the standard logger to an append-mode file because the Windows GUI-subsystem build has no console.
 - `--screenshot PATH` uses MyGo's own `Window.CapturePage()` after a delay. It is a self-screenshot, not a desktop screen grab.
@@ -61,3 +66,12 @@ mygo.Screen.Displays() ──> internal/stripui.PickDisplay ──> WindowOption
 - `settingsView` has a left section menu (currently **通用**) and a right pane. The pane contains the **开机自启** `ui.Checkbox` bound to one shared boolean signal. Opening Settings reads the real state with `mygo.App.OpenAtLogin()`. A `ui.Watch` calls `mygo.App.SetOpenAtLogin(enabled)` after a checkbox change; the first run does not write. Success shows a short inline confirmation. Failure logs the error, shows **修改失败：…**, and reverts the checkbox to the last applied value.
 - On Windows the MyGo login-item API manages the current user Run entry. The app is intentionally not self-elevating, so this works with a normal token. The checkbox change applies immediately; there is no Save button.
 - `--open-settings` calls the same `openSettings` function after setup for automation/testing. `Strip Pulse — 设置` is the window title.
+
+## DSH bubbles (0.3)
+
+- `dshclient.New` reads `%DSH_HOME%/strip-pulse-bridge.token` (or `~/.dsh/strip-pulse-bridge.token`). `--dsh-bridge-url` defaults to `http://127.0.0.1:47320`; an empty URL disables the feature. A missing token or bridge is logged and the dashboard runs normally.
+- `dshUI.poll` calls `/active` every second with a Bearer token. `dshData` intentionally drops bridge timestamps and contains only display fields: Session id, title, state, plus an overflow count. `newDSHUI` uses `ui.NewSignalFunc` with `slices.Equal`, so equal snapshots do not trigger UI work. Three consecutive failures clear the bubbles; the next success restores them.
+- The bridge returns the authoritative `SessionSummary.running` flag plus a two-minute recent window tracked from `api-session/status` transitions. It mirrors DSH sessions, not inbox/background jobs or schedule tasks. Empty titles display as `未命名会话`.
+- `dshHeader` uses `ui.Show` and `ui.For` inside a pair of spacers between the brand and the status pills. Running bubbles have a lime dot, recent ones a teal dot. There are at most three bubbles plus a `+N` button. Clicking a bubble calls `POST /open`; clicking `+N` only focuses DSH.
+- `focusDSHWindow` enumerates visible Chromium top-level windows for DSH titles (`DeepSeek Harness` or `… — DeepSeek Harness`), calls `ShowWindow(SW_RESTORE)` and `SetForegroundWindow`. The `dsh://open` protocol is a fallback only when no window exists: it did not focus an existing window on this setup. The bridge Host queues a 30-second single-use open request; the DSH Client half polls it every 700 ms and calls `ctx.uiWorkspace.openSession(sessionId)`, then acknowledges it. The `/client/*` endpoints carry no titles or prompts and use local CORS.
+- Tested end-to-end: the installed DSH 0.3.0-rc.4 bridge returned real `/active` rows; clicking the live `探索语音唤起助手功能` bubble changed the DSH window title from `go-kid — DeepSeek Harness` to `探索语音唤起助手功能 — DeepSeek Harness` and foregrounded it. Headless tests cover bubble rendering, both click actions, hidden-when-empty, and `internal/dshclient` with `httptest`.

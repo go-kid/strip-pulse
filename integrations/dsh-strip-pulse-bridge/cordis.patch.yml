@@ -1,0 +1,7 @@
+- insert:
+    - id: strip-pulse-bridge
+      name: '@local/dsh-strip-pulse-bridge'
+      config:
+        host: '127.0.0.1'
+        port: 47320
+        recentSeconds: 120

@@ -31,6 +31,7 @@ Strip Pulse 把一块 49 英寸级的长条副屏变成安静的桌面驾驶舱�
 - 下一个整点倒计时与本小时进度；周末与新年倒计时。
 - 伦敦、纽约、旧金山、东京世界时钟。
 - 自动放到最大的非主屏且宽高比 ≥ 2.5 的显示器上；支持手动选择显示器。
+- 可选 [DSH](https://github.com/deepseek-ai/deepseek-harness) 接入：本机 DSH bridge 报告正在运行或刚完成的会话时，顶部栏在 STRIP PULSE 品牌与状态胶囊之间显示可点击的任务气泡。
 - 只读本机数据；无网络访问、无账户、无遥测上传、无外部资源。
 - 通知区域（系统托盘）有一个脉冲屏小图标，右键菜单包含 **设置** 与 **退出**。
 - **独立设置窗口**：左侧是分区菜单，右侧是设置项；首个分区为 **通用** → **开机自启**，通过 MyGo 原生 App.SetOpenAtLogin 立即保存当前用户的登录启动项。
@@ -39,10 +40,11 @@ Strip Pulse 把一块 49 英寸级的长条副屏变成安静的桌面驾驶舱�
 
 ## 要求
 
-- Windows 10 / 11 x64（0.2 的遥测代码目前针对 Windows）。
+- Windows 10 / 11 x64（0.3 的遥测代码目前针对 Windows）。
 - 构建需要 Go **1.27.3 或更新**。默认 GOTOOLCHAIN=auto 时，旧 Go 会自动下载。
 - NVIDIA GPU 可选：没有 nvidia-smi 时 GPU 卡片显示不可用，其它功能照常。
 - 运行时不需要 WebView2、Bun、Node、Python、C 工具链。
+- DSH Desktop 是可选依赖。气泡需要下面的配套 bridge bundle（针对 DSH 0.3.0-rc.4 编写）和本地 token；没有它，仪表盘照常运行。
 
 ## 构建与运行
 
@@ -50,12 +52,12 @@ Strip Pulse 把一块 49 英寸级的长条副屏变成安静的桌面驾驶舱�
 cd strip-pulse
 .\scripts\build.ps1                    # 生成 bin\strip-pulse.exe 并跑测试
 # 或者显式构建
-go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.version=0.2.0" -o bin\strip-pulse.exe ./cmd/strip-pulse
+go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.version=0.3.0" -o bin\strip-pulse.exe ./cmd/strip-pulse
 
 .\bin\strip-pulse.exe                  # 自动选择长条副屏
 ~~~
 
-构建产物是 Windows GUI 子系统程序，不会附带 console。未设置版本的构建显示 0.2.0-dev；发布版用 scripts\build.ps1 -Version 0.2.0。
+构建产物是 Windows GUI 子系统程序，不会附带 console。未设置版本的构建显示 0.3.0-dev；发布版用 scripts\build.ps1 -Version 0.3.0。
 
 > **日常使用不要把本项目构建成 console 程序**，否则界面旁边会多一个终端窗口。本地开发用 go run ./cmd/strip-pulse 即可。
 
@@ -71,6 +73,8 @@ go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.
 | <code>--screenshot-delay 3s</code> | 截屏前等待时长（默认 3s）。 |
 | <code>--exit-after 30s</code> | 运行这么久后退出；0（默认）一直运行到 Esc 或关闭窗口。适合快速冒烟检查。 |
 | <code>--open-settings</code> | 启动后直接打开设置窗口（方便自动化、截图）。 |
+| <code>--dsh-bridge-url URL</code> | DSH bridge 地址（默认 http://127.0.0.1:47320）；空值禁用 DSH 气泡。 |
+| <code>--dsh-token-file PATH</code> | Bearer token 文件。默认 $DSH_HOME/strip-pulse-bridge.token，否则 ~/.dsh/strip-pulse-bridge.token。 |
 
 例如先查看显示器，再明确指定：
 
@@ -92,12 +96,30 @@ Strip Pulse 在 Windows 通知区域放一个单色脉冲屏小图标。右键�
 
 更改会立即保存并生效，不需要确定或重启。在设置窗口按 Esc 只关闭设置窗口。
 
+## DSH 接入
+
+安装了可选的配套 bundle 后，Strip Pulse 会展示正在运行或刚完成不久的 DSH 会话。它们的标题以可点击气泡出现在顶部栏品牌和状态胶囊之间的空白处：
+
+![Strip Pulse 顶部的 DSH 会话气泡](docs/screenshots/dsh-bubbles.png)
+
+- 正在运行的会话是青柠色圆点，排在前面。
+- 刚完成的会话保留两分钟，圆点为青色（`recentSeconds`）。
+- 最多显示三个会话气泡，更多数量用 `+N` 表示。
+- 点击气泡会请求 DSH 选中对应会话，并把 DSH 窗口置于前台；点击 `+N` 只把 DSH 调到前台。
+- 没有运行中/刚完成的会话时整组气泡隐藏。轮询不会阻塞仪表盘；bridge 不可用时其它功能照常。
+
+Bridge 是 [integrations/dsh-strip-pulse-bridge](integrations/dsh-strip-pulse-bridge/README.md)：一个只在回环地址监听的 DSH bundle，包含 Host 与轻量 Client 两部分。在 DSH 的 **Plugins → Add plugin** 里选择该本地目录安装，然后生成共享 token 文件 `%USERPROFILE%\.dsh\strip-pulse-bridge.token`（或 `$DSH_HOME/strip-pulse-bridge.token`）。接口、数据契约和安装步骤见 [docs/dsh-integration.md](docs/dsh-integration.md)。
+
+Bridge 使用 DSH 0.3 的类型化会话列表和 `ctx.uiWorkspace.openSession`，DSH 升级后需要复核。没有 bridge 或 token 时，Strip Pulse 只在日志里说明 DSH 气泡被禁用，其余功能正常工作。
+
 ## 工作方式
 
 ~~~text
-cmd/strip-pulse/         CLI 参数、生命周期、托盘图标/菜单、设置窗口、仪表盘 ui.View
+cmd/strip-pulse/         CLI 参数、生命周期、托盘图标/菜单、设置窗口、仪表盘 ui.View、DSH 气泡
 cmd/strip-pulse/assets/  64×64 单色模板托盘图标 PNG
 internal/pulse/          平台遥测 -> 可比较的不可变 Snapshot，1 秒采样器
+internal/dshclient/      DSH 回环 bridge 的认证客户端（/active、/open）
+integrations/dsh-strip-pulse-bridge/  DSH Host + Client bundle（bridge 本体）
 internal/stripui/        显示器选择、WindowOptions、日志、自截屏
 docs/                    架构、性能证据、基准原始数据
 ~~~
@@ -105,6 +127,7 @@ docs/                    架构、性能证据、基准原始数据
 - 一个采样 goroutine 每秒刷新 Snapshot；UI goroutine 读取它，并通过 win.Update 在 UI 线程调用 Signal.Set。
 - 所有变化文字、进度条宽度和折线都是信号/绑定属性，只触发受影响元素的重排和重绘。
 - GPU 数据每 2 秒通过 nvidia-smi 刷新一次，子进程窗口隐藏。
+- 另一个 goroutine 每秒拉取 DSH bridge 一次。可比较的气泡快照只含 Session id、标题和状态；bridge 按正在运行优先排序。点击气泡先排队 open-session 请求，再把 DSH 窗口调到前台。
 - 关闭仪表盘、在仪表盘按 Esc、或托盘点退出都会结束程序；在设置窗口按 Esc 只关闭设置窗口。
 
 更多见 [docs/architecture.md](docs/architecture.md)。
@@ -117,16 +140,17 @@ go vet ./...
 gofmt -w .
 ~~~
 
-测试不开真实窗口：internal/pulse 测试派生字段与实时采样；cmd/strip-pulse 用 ui.NewTester 渲染两个原生视图，检查托盘菜单与模板图标，并用替身登录启动 API 测试复选框成功/失败路径。
+测试不开真实窗口：internal/pulse 测试派生字段与实时采样；internal/dshclient 用 httptest 测试认证的 /active 读取和 /open 请求；cmd/strip-pulse 用 ui.NewTester 渲染视图、检查托盘菜单/图标和 DSH 气泡/点击动作，并用替身登录启动 API 测试复选框成功/失败路径。
 
 CI 是 Windows GitHub Actions：gofmt、vet、test 和 GUI 子系统构建（[.github/workflows/ci.yml](.github/workflows/ci.yml)）。
 
 ## 状态与路线图
 
-0.2 加入托盘图标、独立设置窗口和 通用 / 开机自启 复选框；仍是早期公开版本，专注实验用的 3840×1100（175% 缩放，DIP 2194×629）49 英寸长条屏；截图展示的是这个布局。视图会随窗口拉伸，但针对任意长条屏的自动 DIP 缩放尚未实现。
+0.3 加入 DSH 实时会话气泡与点击打开对应会话，并保留 0.2 的托盘、设置窗口和开机自启复选框；仍是早期公开版本，专注实验用的 3840×1100（175% 缩放，DIP 2194×629）49 英寸长条屏；截图展示的是这个布局。视图会随窗口拉伸，但针对任意长条屏的自动 DIP 缩放尚未实现。
 
 - 配置文件（刷新间隔、指定显示器、强调色、时钟/时区、隐藏卡片）。
-- 更多设置项（刷新间隔、指定显示器、强调色、时钟/时区、隐藏卡片）、安装包/签名、接入 MyGo 的自动更新。
+- 更多设置项（刷新间隔、指定显示器、强调色、时钟/时区、隐藏卡片、DSH 气泡数量限制）、安装包/签名、接入 MyGo 的自动更新。
+- DSH 升级后复核本地 bridge 契约（当前针对 0.3.0-rc.4）。
 - macOS / Linux 遥测，以及更多超宽分辨率的布局缩放。
 - 显示器休眠时暂停或降低刷新以进一步省电。
 

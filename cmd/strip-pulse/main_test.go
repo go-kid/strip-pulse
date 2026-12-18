@@ -10,7 +10,7 @@ import (
 func TestViewRendersSnapshot(t *testing.T) {
 	snapshot := pulse.NewSampler().Snapshot()
 	state := ui.NewSignal(snapshot)
-	tt := ui.NewTester(func() { view(state) }, 2194, 629)
+	tt := ui.NewTester(func() { view(state, newDSHUI()) }, 2194, 629)
 
 	for _, want := range []string{"STRIP PULSE", "系统脉搏", "接下来", "CPU", "GPU", "MEMORY"} {
 		if !tt.HasText(want) {

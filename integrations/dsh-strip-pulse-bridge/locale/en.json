@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Strip Pulse bridge",
+    "description": "Reads running and recently finished DSH sessions for Strip Pulse and handles click-to-open requests."
+  }
+}

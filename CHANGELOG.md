@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-19
+
+- Add the optional DSH Strip Pulse bridge bundle (Host + Client) with a token-protected loopback API, and install it into the desktop profile.
+- Poll DSH running Sessions once per second and render up to three top-bar bubbles, with recent completions retained for 120 seconds and an overflow `+N` bubble.
+- Clicking a bubble selects the corresponding DSH conversation via the bridge Client and foregrounds DSH; `+N` only foregrounds it.
+- Add `--dsh-bridge-url` and `--dsh-token-file`; missing bridge/token disables only the bubbles.
+- Add `internal/dshclient`, bubble tests, bridge documentation and a live screenshot; keep the tray/settings/autostart features from 0.2.
+
+
 ## 0.2.0 — 2026-12-19
 
 - Add a notification-area tray icon (64×64 monochrome template PNG) and its menu: **设置** and **退出**.
