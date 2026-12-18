@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-12-19
+
+- Make the dashboard an always-bottom, non-activating desktop layer by default: `DisableFocus` (WS_EX_NOACTIVATE) plus Win32 `SetWindowPos(HWND_BOTTOM)` on show.
+- Add `--bottom` (default true); `--bottom=false` restores the focusable dashboard and Esc-to-quit behaviour.
+- Real pointer-click verification: the dashboard stayed below normal windows, bubble clicks still reached DSH, and DSH was foregrounded and switched to the requested Session.
+- Add `docs/always-bottom.md` documents MyGo's z-order capability and the Win32 combination; bump to 0.4.0-dev.
+- Keep 0.3's DSH Session bubbles/click-to-open, 0.2's tray/settings/launch-at-login and the 0.1 dashboard.
+
+
 ## 0.3.0 — 2026-12-19
 
 - Add the optional DSH Strip Pulse bridge bundle (Host + Client) with a token-protected loopback API, and install it into the desktop profile.

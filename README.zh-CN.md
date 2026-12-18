@@ -35,12 +35,12 @@ Strip Pulse 把一块 49 英寸级的长条副屏变成安静的桌面驾驶舱�
 - 只读本机数据；无网络访问、无账户、无遥测上传、无外部资源。
 - 通知区域（系统托盘）有一个脉冲屏小图标，右键菜单包含 **设置** 与 **退出**。
 - **独立设置窗口**：左侧是分区菜单，右侧是设置项；首个分区为 **通用** → **开机自启**，通过 MyGo 原生 App.SetOpenAtLogin 立即保存当前用户的登录启动项。
-- 在仪表盘按 Esc 退出；仪表盘无边框、固定大小、不占任务栏。在设置窗口按 Esc 只关闭设置窗口。
+- **默认始终在最下层**：仪表盘位于普通窗口之下、桌面之上，点击不会激活或抬升窗口；把其他应用拖到长条屏后，该应用保持在前景。`--bottom=false` 可恢复普通焦点和 Esc 退出。仪表盘无边框、固定大小、不占任务栏；在设置窗口按 Esc 只关闭设置窗口。
 - 不闪控制台窗口：nvidia-smi 子进程用 CREATE_NO_WINDOW + HideWindow 启动。
 
 ## 要求
 
-- Windows 10 / 11 x64（0.3 的遥测代码目前针对 Windows）。
+- Windows 10 / 11 x64（0.4 的遥测代码目前针对 Windows）。
 - 构建需要 Go **1.27.3 或更新**。默认 GOTOOLCHAIN=auto 时，旧 Go 会自动下载。
 - NVIDIA GPU 可选：没有 nvidia-smi 时 GPU 卡片显示不可用，其它功能照常。
 - 运行时不需要 WebView2、Bun、Node、Python、C 工具链。
@@ -52,12 +52,12 @@ Strip Pulse 把一块 49 英寸级的长条副屏变成安静的桌面驾驶舱�
 cd strip-pulse
 .\scripts\build.ps1                    # 生成 bin\strip-pulse.exe 并跑测试
 # 或者显式构建
-go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.version=0.3.0" -o bin\strip-pulse.exe ./cmd/strip-pulse
+go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.version=0.4.0" -o bin\strip-pulse.exe ./cmd/strip-pulse
 
 .\bin\strip-pulse.exe                  # 自动选择长条副屏
 ~~~
 
-构建产物是 Windows GUI 子系统程序，不会附带 console。未设置版本的构建显示 0.3.0-dev；发布版用 scripts\build.ps1 -Version 0.3.0。
+构建产物是 Windows GUI 子系统程序，不会附带 console。未设置版本的构建显示 0.4.0-dev；发布版用 scripts\build.ps1 -Version 0.4.0。
 
 > **日常使用不要把本项目构建成 console 程序**，否则界面旁边会多一个终端窗口。本地开发用 go run ./cmd/strip-pulse 即可。
 
@@ -71,7 +71,8 @@ go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.
 | <code>--log PATH</code> | 诊断日志追加到文件（GUI 子系统程序用）。 |
 | <code>--screenshot PATH</code> | 用 MyGo 自己的 Window.CapturePage 保存窗口 PNG 自截屏。 |
 | <code>--screenshot-delay 3s</code> | 截屏前等待时长（默认 3s）。 |
-| <code>--exit-after 30s</code> | 运行这么久后退出；0（默认）一直运行到 Esc 或关闭窗口。适合快速冒烟检查。 |
+| <code>--exit-after 30s</code> | 运行这么久后退出；0（默认）一直运行到托盘「退出」/关闭窗口，或使用 --bottom=false 时的 Esc。适合快速冒烟检查。 |
+| <code>--bottom</code> | **默认 true**：让仪表盘位于其他窗口之下、点击不激活不变前；用托盘退出。传 <code>--bottom=false</code> 可恢复普通可聚焦窗口，此时 Esc 退出。 |
 | <code>--open-settings</code> | 启动后直接打开设置窗口（方便自动化、截图）。 |
 | <code>--dsh-bridge-url URL</code> | DSH bridge 地址（默认 http://127.0.0.1:47320）；空值禁用 DSH 气泡。 |
 | <code>--dsh-token-file PATH</code> | Bearer token 文件。默认 $DSH_HOME/strip-pulse-bridge.token，否则 ~/.dsh/strip-pulse-bridge.token。 |
@@ -83,7 +84,18 @@ go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.
 .\bin\strip-pulse.exe --display 1
 ~~~
 
-在窗口里按 **Esc** 退出。托盘菜单的 **设置** 打开设置窗口，**退出** 从任何地方结束程序。
+托盘菜单的 **设置** 打开设置窗口，**退出** 从任何地方结束程序。默认置底模式不会取得键盘焦点，所以用托盘退出。使用 `--bottom=false` 后窗口恢复可聚焦，**Esc** 可以退出仪表盘。
+
+## 始终在最下层
+
+默认情况下仪表盘像桌面的一层：它位于可见顶层窗口 z-order 中 Program Manager 的正上方 —— 在所有普通窗口之下 —— 点击它仍会收到指针输入（例如点击 DSH 气泡），但不会激活窗口或把它抬到其他应用之上。于是把另一个应用拖到长条屏后，该应用保持在前面。
+
+这不是 MyGo 的 z-index 属性。MyGo 只提供 `AlwaysOnTop` / `SetAlwaysOnTop` 和 `DisableFocus`，没有 bottom/level 选项。Strip Pulse 在 `OnShow` 后用了两层 Win32 行为：
+
+- `DisableFocus: true` 创建 `WS_EX_NOACTIVATE` 窗口，并在指针激活时返回 `MA_NOACTIVATE`；窗口不会激活，也不会取得键盘焦点。
+- `SetWindowPos(win.NativeHandle(), HWND_BOTTOM, …, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE)` 把它放到普通窗口 z-order 的最底部。
+
+已在 Windows 上用真实指针点击验证：窗口的 z-order 位置保持不变，被点击的 DSH 气泡仍会把 DSH 调到前台并选中对应会话。由于此模式下仪表盘没有键盘焦点，请用托盘 **退出**；设置窗口仍是普通可聚焦窗口。需要以前的焦点行为时传 `--bottom=false`。见 [docs/always-bottom.md](docs/always-bottom.md)。
 
 ## 托盘与设置
 
@@ -128,7 +140,7 @@ docs/                    架构、性能证据、基准原始数据
 - 所有变化文字、进度条宽度和折线都是信号/绑定属性，只触发受影响元素的重排和重绘。
 - GPU 数据每 2 秒通过 nvidia-smi 刷新一次，子进程窗口隐藏。
 - 另一个 goroutine 每秒拉取 DSH bridge 一次。可比较的气泡快照只含 Session id、标题和状态；bridge 按正在运行优先排序。点击气泡先排队 open-session 请求，再把 DSH 窗口调到前台。
-- 关闭仪表盘、在仪表盘按 Esc、或托盘点退出都会结束程序；在设置窗口按 Esc 只关闭设置窗口。
+- 默认置底的仪表盘不激活，所以用托盘 **退出** 结束程序；设置窗口的 Esc 仍只关闭设置窗口。传 `--bottom=false` 时仪表盘的 Esc 也可以退出。窗口显示后通过 Win32 HWND_BOTTOM 调用放到普通窗口之下。
 
 更多见 [docs/architecture.md](docs/architecture.md)。
 
@@ -146,7 +158,7 @@ CI 是 Windows GitHub Actions：gofmt、vet、test 和 GUI 子系统构建（[.g
 
 ## 状态与路线图
 
-0.3 加入 DSH 实时会话气泡与点击打开对应会话，并保留 0.2 的托盘、设置窗口和开机自启复选框；仍是早期公开版本，专注实验用的 3840×1100（175% 缩放，DIP 2194×629）49 英寸长条屏；截图展示的是这个布局。视图会随窗口拉伸，但针对任意长条屏的自动 DIP 缩放尚未实现。
+0.4 默认把仪表盘变成始终在下层、不激活的桌面层。它建立在 0.3 的 DSH 实时会话气泡/点击打开、0.2 的托盘/设置/开机自启和 0.1 的仪表盘上；仍是早期公开版本，专注实验用的 3840×1100（175% 缩放，DIP 2194×629）49 英寸长条屏；截图展示的是这个布局。视图会随窗口拉伸，但针对任意长条屏的自动 DIP 缩放尚未实现。
 
 - 配置文件（刷新间隔、指定显示器、强调色、时钟/时区、隐藏卡片）。
 - 更多设置项（刷新间隔、指定显示器、强调色、时钟/时区、隐藏卡片、DSH 气泡数量限制）、安装包/签名、接入 MyGo 的自动更新。

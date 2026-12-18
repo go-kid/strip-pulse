@@ -54,6 +54,7 @@ header bubble click ──> POST /open ──> DSH Client polls ──> ctx.uiWo
 
 - Esc in the dashboard is registered with `ui.Shortcut` and calls `mygo.App.Quit`; closing the window cancels the context and stops the sampler, UI timer and DSH poller. Esc in Settings closes only the settings window.
 - `--exit-after` schedules `mygo.App.Quit` for smoke tests and screenshots.
+- The default dashboard uses `DisableFocus` (WS_EX_NOACTIVATE, MA_NOACTIVATE on mouse activation) and calls `SetWindowPos(win.NativeHandle(), HWND_BOTTOM, ...)` after show via `cmd/strip-pulse/zorder_windows.go`. This makes it a non-activating bottom layer below other normal windows; `--bottom=false` restores the old focusable/Esc behaviour. Tray 退出 quits in bottom mode. See [docs/always-bottom.md](always-bottom.md).
 - `--log PATH` redirects the standard logger to an append-mode file because the Windows GUI-subsystem build has no console.
 - `--screenshot PATH` uses MyGo's own `Window.CapturePage()` after a delay. It is a self-screenshot, not a desktop screen grab.
 - The full-screen window has no title bar; Esc is the normal interactive exit. A shortcut can also call `Stop-Process -Name strip-pulse`.

@@ -19,7 +19,7 @@ import (
 	"github.com/go-kid/strip-pulse/internal/stripui"
 )
 
-var version = "0.3.0-dev"
+var version = "0.4.0-dev"
 
 var (
 	colBg     = s.Hex("#080d12")
@@ -387,10 +387,12 @@ func main() {
 	openSettingsOnStart := flag.Bool("open-settings", false, "open the settings window after startup (useful for tests)")
 	dshBridgeURL := flag.String("dsh-bridge-url", dshclient.DefaultBaseURL, "DSH Strip Pulse bridge URL; empty disables DSH bubbles")
 	dshTokenFile := flag.String("dsh-token-file", "", "DSH bridge bearer token file (default: $DSH_HOME/strip-pulse-bridge.token or ~/.dsh/strip-pulse-bridge.token)")
+	bottomMost := flag.Bool("bottom", true, "keep the dashboard below other windows and non-activating (use tray menu to quit); false restores normal focus and Esc")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Strip Pulse %s — MyGo native dashboard for a wide secondary display.\n\n", version)
 		fmt.Fprintln(flag.CommandLine.Output(), "Usage: strip-pulse [flags]")
-		fmt.Fprintln(flag.CommandLine.Output(), "\nPress Esc in the dashboard to quit, or Esc in Settings to close that window.")
+		fmt.Fprintln(flag.CommandLine.Output(), "\nDefault: the dashboard sits below other windows and does not take focus — use the tray menu to quit.")
+		fmt.Fprintln(flag.CommandLine.Output(), "With --bottom=false: Esc quits the dashboard. Esc always closes Settings.")
 		fmt.Fprintln(flag.CommandLine.Output(), "\nFlags:")
 		flag.PrintDefaults()
 	}
@@ -438,11 +440,21 @@ func main() {
 		log.Printf("display selected id=%d label=%q position=%d,%d size=%dx%d scale=%.3f", d.ID, d.Label, b.X, b.Y, b.Width, b.Height, d.ScaleFactor)
 
 		opts := stripui.WindowOptions("Strip Pulse", d)
+		if *bottomMost {
+			opts.DisableFocus = true
+		}
 		opts.Content = ui.View(func() { view(snap, dsh) })
 		win := mygo.NewWindow(opts)
 		win.OnShow(func() {
 			wb := win.Bounds()
 			log.Printf("window shown bounds=%d,%d %dx%d", wb.X, wb.Y, wb.Width, wb.Height)
+			if *bottomMost {
+				if err := sendWindowToBottom(win); err != nil {
+					log.Printf("bottom z-order failed: %v", err)
+				} else {
+					log.Printf("window z-order bottom, focusable=false")
+				}
+			}
 		})
 		win.OnClosed(cancel)
 		stripui.CaptureAfter(win, *screenshot, *screenshotDelay)
