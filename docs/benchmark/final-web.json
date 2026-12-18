@@ -1,0 +1,83 @@
+{
+  "mode": "web",
+  "tag": "final",
+  "binary": "<prototype>\\bin\\StripPulseWeb.exe",
+  "binary_size_bytes": 11479040,
+  "launched_at": "2026-12-18T23:35:42.195+08:00",
+  "ready_seconds": 0.541,
+  "warmup_seconds": 30,
+  "measure_started_at": "2026-12-18T23:36:12.744+08:00",
+  "measure_ended_at": "2026-12-18T23:41:12.752+08:00",
+  "requested_duration_seconds": 300,
+  "actual_duration_seconds": 300.009,
+  "interval_seconds": 2,
+  "cpu_count_logical": 24,
+  "sample_count": 150,
+  "baseline_process_count": 7,
+  "baseline_process_names": [
+    "StripPulseWeb.exe",
+    "msedgewebview2.exe"
+  ],
+  "process_count_min": 7,
+  "process_count_max": 8,
+  "total_cpu_seconds": 5.375,
+  "cpu_one_core_average_percent": 1.7916,
+  "cpu_capacity_average_percent": 0.0747,
+  "cpu_samples": {
+    "mean": 1.7917,
+    "median": 0.7814,
+    "p95": 4.6871,
+    "p99": 16.0251,
+    "min": 0,
+    "max": 20.3124
+  },
+  "working_set_mb": {
+    "mean": 414.6449,
+    "median": 414.025,
+    "p95": 429.061,
+    "p99": 429.4151,
+    "min": 403.36,
+    "max": 451.42
+  },
+  "private_mb": {
+    "mean": 381.6568,
+    "median": 365.175,
+    "p95": 482.32,
+    "p99": 490.0453,
+    "min": 331.41,
+    "max": 496.64
+  },
+  "process_count": {
+    "mean": 7.0067,
+    "median": 7,
+    "p95": 7,
+    "p99": 7,
+    "min": 7,
+    "max": 8
+  },
+  "cpu_by_process_name": {
+    "StripPulseWeb.exe": 0.6771,
+    "msedgewebview2.exe": 1.1146
+  },
+  "collector": {
+    "cpu_seconds": 0.3125,
+    "cpu_one_core_average_percent": 0.1042,
+    "working_set_mb_last": 21.57,
+    "note": "benchmark process itself, excluded from the app totals"
+  },
+  "samples_path": "<prototype>\\bench\\data\\final-web.jsonl",
+  "screenshot": "<prototype>\\bench\\data\\final-web.png",
+  "app_log": "<prototype>\\.runtime\\bench-final-web.log",
+  "benchmark_log": [
+    "23:35:42 LAUNCH mode=web pid=23624 exe=<prototype>\\bin\\StripPulseWeb.exe",
+    "23:35:42 READY mode=web in 0.541s",
+    "23:36:12 MEASURE_START mode=web duration=300.0s interval=2.0s processes=7 names=StripPulseWeb.exe,msedgewebview2.exe",
+    "23:36:14 SAMPLE 1/150 elapsed=2.0s cpu=1.56% one-core wset=419.0MiB private=373.7MiB processes=7 collector=0.78%",
+    "23:37:12 SAMPLE 30/150 elapsed=60.0s cpu=1.56% one-core wset=408.1MiB private=332.5MiB processes=7 collector=0.00%",
+    "23:38:12 SAMPLE 60/150 elapsed=120.0s cpu=3.13% one-core wset=415.3MiB private=409.2MiB processes=7 collector=0.00%",
+    "23:39:12 SAMPLE 90/150 elapsed=180.0s cpu=0.78% one-core wset=415.2MiB private=338.1MiB processes=7 collector=0.00%",
+    "23:40:12 SAMPLE 120/150 elapsed=240.0s cpu=0.00% one-core wset=418.5MiB private=413.5MiB processes=7 collector=0.00%",
+    "23:41:12 SAMPLE 150/150 elapsed=300.0s cpu=0.78% one-core wset=428.2MiB private=416.1MiB processes=7 collector=0.00%",
+    "23:41:12 MEASURE_DONE mode=web actual=300.009s samples=150 total_cpu_seconds=5.375"
+  ]
+}

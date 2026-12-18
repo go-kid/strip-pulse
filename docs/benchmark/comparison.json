@@ -1,0 +1,130 @@
+{
+  "source": "final corrected runs: warmup 30 s, measured 300 s, sample 2 s",
+  "modes": {
+    "native": {
+      "started": "2026-12-18T23:30:41.549+08:00",
+      "ended": "2026-12-18T23:35:41.555+08:00",
+      "ready_seconds": 0.239,
+      "duration_s": 300.006,
+      "samples": 150,
+      "cpu_count_logical": 24,
+      "cpu_one_core_avg_percent": 0.9479,
+      "cpu_capacity_avg_percent": 0.0395,
+      "cpu_samples": {
+        "mean": 0.9479,
+        "median": 0.7813,
+        "p95": 2.3437,
+        "p99": 3.1247,
+        "min": 0,
+        "max": 3.1253
+      },
+      "working_set_mb": {
+        "mean": 99.6092,
+        "median": 92.95,
+        "p95": 120.792,
+        "p99": 121.0451,
+        "min": 92.43,
+        "max": 121.05
+      },
+      "private_mb": {
+        "mean": 147.9486,
+        "median": 140.83,
+        "p95": 170.3055,
+        "p99": 170.5451,
+        "min": 139.26,
+        "max": 170.55
+      },
+      "process_count_min": 1,
+      "process_count_max": 1,
+      "cpu_by_process_name": {
+        "StripPulseNative.exe": 0.9479
+      },
+      "total_cpu_seconds": 2.8438,
+      "binary_size_bytes": 12034560,
+      "late120_n": 90,
+      "late_cpu_mean": 0.9201,
+      "late_cpu_median": 0.7813,
+      "late_ws_mean": 93.04,
+      "late_private_mean": 140.91,
+      "late_cpu_samples": {
+        "p95": 2.344,
+        "max": 3.125
+      },
+      "screenshot": "<prototype>\\bench\\data\\final-native.png"
+    },
+    "web": {
+      "started": "2026-12-18T23:36:12.744+08:00",
+      "ended": "2026-12-18T23:41:12.752+08:00",
+      "ready_seconds": 0.541,
+      "duration_s": 300.009,
+      "samples": 150,
+      "cpu_count_logical": 24,
+      "cpu_one_core_avg_percent": 1.7916,
+      "cpu_capacity_avg_percent": 0.0747,
+      "cpu_samples": {
+        "mean": 1.7917,
+        "median": 0.7814,
+        "p95": 4.6871,
+        "p99": 16.0251,
+        "min": 0,
+        "max": 20.3124
+      },
+      "working_set_mb": {
+        "mean": 414.6449,
+        "median": 414.025,
+        "p95": 429.061,
+        "p99": 429.4151,
+        "min": 403.36,
+        "max": 451.42
+      },
+      "private_mb": {
+        "mean": 381.6568,
+        "median": 365.175,
+        "p95": 482.32,
+        "p99": 490.0453,
+        "min": 331.41,
+        "max": 496.64
+      },
+      "process_count_min": 7,
+      "process_count_max": 8,
+      "cpu_by_process_name": {
+        "StripPulseWeb.exe": 0.6771,
+        "msedgewebview2.exe": 1.1146
+      },
+      "total_cpu_seconds": 5.375,
+      "binary_size_bytes": 11479040,
+      "late120_n": 90,
+      "late_cpu_mean": 1.7622,
+      "late_cpu_median": 0.7813,
+      "late_ws_mean": 417.86,
+      "late_private_mean": 402.32,
+      "late_cpu_samples": {
+        "p95": 4.687,
+        "max": 20.312
+      },
+      "screenshot": "<prototype>\\bench\\data\\final-web.png"
+    }
+  },
+  "ratio_web_to_native": {
+    "cpu_full": 1.89,
+    "wm_working_set_full": 4.16,
+    "working_set_median": 4.45,
+    "private_full": 2.58,
+    "cpu_late120": 1.92,
+    "ws_late120": 4.49,
+    "private_late120": 2.86
+  },
+  "delta_web_minus_native": {
+    "cpu_full_one_core_points": 0.844,
+    "cpu_capacity_points": 0.0352,
+    "working_set_mb_full": 315,
+    "private_mb_full": 233.7,
+    "cpu_seconds_5min": 2.531
+  },
+  "saving_web_to_native_percent": {
+    "cpu": 47.1,
+    "ws": 76,
+    "private": 61.2,
+    "late_ws": 77.7
+  }
+}

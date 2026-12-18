@@ -1,0 +1,12 @@
+# Build output
+/bin/
+*.exe
+*.syso
+
+# Local runtime state and logs
+/.runtime/
+*.log
+
+# Editors / OS
+*.swp
+.DS_Store

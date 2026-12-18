@@ -1,0 +1,81 @@
+{
+  "mode": "native",
+  "tag": "final",
+  "binary": "<prototype>\\bin\\StripPulseNative.exe",
+  "binary_size_bytes": 12034560,
+  "launched_at": "2026-12-18T23:30:11.302+08:00",
+  "ready_seconds": 0.239,
+  "warmup_seconds": 30,
+  "measure_started_at": "2026-12-18T23:30:41.549+08:00",
+  "measure_ended_at": "2026-12-18T23:35:41.555+08:00",
+  "requested_duration_seconds": 300,
+  "actual_duration_seconds": 300.006,
+  "interval_seconds": 2,
+  "cpu_count_logical": 24,
+  "sample_count": 150,
+  "baseline_process_count": 1,
+  "baseline_process_names": [
+    "StripPulseNative.exe"
+  ],
+  "process_count_min": 1,
+  "process_count_max": 1,
+  "total_cpu_seconds": 2.8438,
+  "cpu_one_core_average_percent": 0.9479,
+  "cpu_capacity_average_percent": 0.0395,
+  "cpu_samples": {
+    "mean": 0.9479,
+    "median": 0.7813,
+    "p95": 2.3437,
+    "p99": 3.1247,
+    "min": 0,
+    "max": 3.1253
+  },
+  "working_set_mb": {
+    "mean": 99.6092,
+    "median": 92.95,
+    "p95": 120.792,
+    "p99": 121.0451,
+    "min": 92.43,
+    "max": 121.05
+  },
+  "private_mb": {
+    "mean": 147.9486,
+    "median": 140.83,
+    "p95": 170.3055,
+    "p99": 170.5451,
+    "min": 139.26,
+    "max": 170.55
+  },
+  "process_count": {
+    "mean": 1,
+    "median": 1,
+    "p95": 1,
+    "p99": 1,
+    "min": 1,
+    "max": 1
+  },
+  "cpu_by_process_name": {
+    "StripPulseNative.exe": 0.9479
+  },
+  "collector": {
+    "cpu_seconds": 2.3438,
+    "cpu_one_core_average_percent": 0.7812,
+    "working_set_mb_last": 21.3,
+    "note": "benchmark process itself, excluded from the app totals"
+  },
+  "samples_path": "<prototype>\\bench\\data\\final-native.jsonl",
+  "screenshot": "<prototype>\\bench\\data\\final-native.png",
+  "app_log": "<prototype>\\.runtime\\bench-final-native.log",
+  "benchmark_log": [
+    "23:30:11 LAUNCH mode=native pid=12916 exe=<prototype>\\bin\\StripPulseNative.exe",
+    "23:30:11 READY mode=native in 0.239s",
+    "23:30:41 MEASURE_START mode=native duration=300.0s interval=2.0s processes=1 names=StripPulseNative.exe",
+    "23:30:43 SAMPLE 1/150 elapsed=2.0s cpu=0.00% one-core wset=120.8MiB private=170.3MiB processes=1 collector=0.78%",
+    "23:31:41 SAMPLE 30/150 elapsed=60.0s cpu=0.78% one-core wset=117.8MiB private=167.0MiB processes=1 collector=0.78%",
+    "23:32:41 SAMPLE 60/150 elapsed=120.0s cpu=0.00% one-core wset=92.7MiB private=139.5MiB processes=1 collector=0.78%",
+    "23:33:41 SAMPLE 90/150 elapsed=180.0s cpu=0.78% one-core wset=95.2MiB private=143.2MiB processes=1 collector=0.78%",
+    "23:34:41 SAMPLE 120/150 elapsed=240.0s cpu=0.78% one-core wset=92.9MiB private=140.8MiB processes=1 collector=0.78%",
+    "23:35:41 SAMPLE 150/150 elapsed=300.0s cpu=1.56% one-core wset=92.9MiB private=140.7MiB processes=1 collector=0.78%",
+    "23:35:41 MEASURE_DONE mode=native actual=300.006s samples=150 total_cpu_seconds=2.844"
+  ]
+}
