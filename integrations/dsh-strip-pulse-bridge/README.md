@@ -1,7 +1,7 @@
 # Strip Pulse DSH bridge
 
 A small, loopback-only DSH bundle that lets [Strip Pulse](../../README.md) show the
-DSH sessions that are currently running or finished within the last two minutes.
+DSH sessions that are currently running or finished within the last two minutes, plus an optional live voice-wake state for Strip Pulse's top-bar bubble and neon voiceprint.
 
 The bundle has both halves:
 
@@ -40,15 +40,35 @@ The listener is only `127.0.0.1:47320`. Protected endpoints use
 | Endpoint | Auth | Purpose |
 |---|---|---|
 | `GET /health` | none | Liveness only: service name and version. |
-| `GET /active` | Bearer | `{ok, generatedAt, recentSeconds, sessions:[{sessionId,title,state,lastActiveAt,updatedAt}]}`. `state` is `running` or `recent`. Running sessions sort first. |
+| `GET /active` | Bearer | `{ok, version, generatedAt, recentSeconds, sessions:[{sessionId,title,state,lastActiveAt,updatedAt}], voiceWake}`. `state` is `running` or `recent`. Running sessions sort first. `voiceWake` is the same nullable snapshot as `/voice-wake`. |
+| `GET /voice-wake` | Bearer | Tiny fast poll: `{ok, voiceWake: null | {state, level, awakeUntil, updatedAt}}`. No Session query is involved. |
 | `POST /open` | Bearer | JSON `{"sessionId":"session-..."}`. Queues a 30-second single-use open request and returns 202. |
 | `GET /client/open-request` | no (loopback, used by DSH's own client) | Current pending open request for the DSH Client half. |
 | `POST /client/open-request/ack` | no | Text body with the request id; clears the pending request. |
+| `POST /client/voice-wake` | no (loopback, used by DSH's own client) | JSON `{state: "idle"|"listening"|"awake", level: 0..1, awakeUntil?: epochMs}`; stores the latest state with 202. |
 
-The small `/client/*` endpoints exist only to pass the session identity to the
-DSH renderer. They expose no titles or prompts. The bridge does not read prompts,
-transcripts, goals or model data: only Session ids, projection titles, state,
-and timestamps from the list API.
+The small `/client/*` endpoints exist only to pass the session identity and
+voice-wake visuals to the DSH renderer. They expose no titles or prompts. The
+bridge does not read prompts, transcripts, goals or model data: only Session ids,
+projection titles, running state, timestamps, and a state name plus normalized
+microphone RMS from the optional voice-wake plugin. No audio bytes cross this
+path.
+
+## Voice wake state (bridge 0.2.0)
+
+The optional [@go-kid/dsh-voice-wake](https://github.com/go-kid/dsh-voice-wake) Client posts
+`{state, level, awakeUntil}` to `/client/voice-wake` at roughly 10 Hz while its
+listener is active. Accepted states are `idle`, `listening` and `awake`; anything
+else is a 400. `level` is clamped to [0,1] and the Host stamps `updatedAt` itself.
+Only the newest value is kept in memory. It is returned by `/voice-wake` and as
+`voiceWake` in `/active` until 3 seconds pass without an update (then it becomes
+null, so a dead client cannot leave a stuck neon chart). `/client/voice-wake`
+answers CORS preflights and echoes the request Origin like the existing
+`/client/open-request` routes.
+
+`listening` shows only Strip Pulse's small **语音唤醒 · 监听中** bubble. `awake`
+shows the pink awake bubble and lets the native UI switch its 60-second load plot
+to the neon voiceprint. The bridge does no drawing and never receives audio.
 
 ## How "active" is decided
 

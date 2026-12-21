@@ -33,6 +33,20 @@ type activeResponse struct {
 	Sessions []Session `json:"sessions"`
 }
 
+// VoiceWake is the live DSH voice-wake presentation state.
+// Level is a normalized microphone RMS in [0,1]; State is idle, listening or awake.
+type VoiceWake struct {
+	State      string  `json:"state"`
+	Level      float64 `json:"level"`
+	AwakeUntil int64   `json:"awakeUntil"`
+	UpdatedAt  int64   `json:"updatedAt"`
+}
+
+type voiceWakeResponse struct {
+	OK        bool       `json:"ok"`
+	VoiceWake *VoiceWake `json:"voiceWake"`
+}
+
 // Client is a small authenticated HTTP client for the DSH bridge.
 type Client struct {
 	baseURL string
@@ -97,6 +111,28 @@ func (c *Client) Active(ctx context.Context) ([]Session, error) {
 		return nil, fmt.Errorf("DSH bridge /active returned ok=false")
 	}
 	return payload.Sessions, nil
+}
+
+// VoiceWake reads the bridge's current DSH voice-wake state (nil when idle).
+// This endpoint is intentionally tiny and is polled quickly only for the
+// optional voice visualisation; it does not query the Session list.
+func (c *Client) VoiceWake(ctx context.Context) (*VoiceWake, error) {
+	response, err := c.do(ctx, http.MethodGet, "/voice-wake", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, responseError(response)
+	}
+	var payload voiceWakeResponse
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&payload); err != nil {
+		return nil, fmt.Errorf("decode DSH /voice-wake response: %w", err)
+	}
+	if !payload.OK {
+		return nil, fmt.Errorf("DSH bridge /voice-wake returned ok=false")
+	}
+	return payload.VoiceWake, nil
 }
 
 // RequestOpen queues a request for the DSH Client half to select sessionID.

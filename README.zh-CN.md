@@ -32,6 +32,7 @@ Strip Pulse 把一块 49 英寸级的长条副屏变成安静的桌面驾驶舱�
 - 伦敦、纽约、旧金山、东京世界时钟。
 - 自动放到最大的非主屏且宽高比 ≥ 2.5 的显示器上；支持手动选择显示器。
 - 可选 [DSH](https://github.com/deepseek-ai/deepseek-harness) 接入：本机 DSH bridge 报告正在运行或刚完成的会话时，顶部栏在 STRIP PULSE 品牌与状态胶囊之间显示可点击的任务气泡。
+- 可选 **DSH 语音唤醒联动**：监听开启时右上角多一个状态小气泡；命中唤醒词后，CPU/GPU 负载曲线渐变切换为由实时麦克风音量驱动的霓虹声纹，等待指令/发送结束后恢复。只是监听时曲线不变。
 - 只读本机数据；无网络访问、无账户、无遥测上传、无外部资源。
 - 通知区域（系统托盘）有一个脉冲屏小图标，右键菜单包含 **设置** 与 **退出**。
 - **独立设置窗口**：左侧是分区菜单，右侧是设置项；首个分区为 **通用** → **开机自启**，通过 MyGo 原生 App.SetOpenAtLogin 立即保存当前用户的登录启动项。
@@ -44,7 +45,7 @@ Strip Pulse 把一块 49 英寸级的长条副屏变成安静的桌面驾驶舱�
 - 构建需要 Go **1.27.3 或更新**。默认 GOTOOLCHAIN=auto 时，旧 Go 会自动下载。
 - NVIDIA GPU 可选：没有 nvidia-smi 时 GPU 卡片显示不可用，其它功能照常。
 - 运行时不需要 WebView2、Bun、Node、Python、C 工具链。
-- DSH Desktop 是可选依赖。气泡需要下面的配套 bridge bundle（针对 DSH 0.3.0-rc.4 编写）和本地 token；没有它，仪表盘照常运行。
+- DSH Desktop 是可选依赖。气泡需要下面的配套 bridge bundle（针对 DSH 0.3.0-rc.4 编写）和本地 token；没有它，仪表盘照常运行。语音唤醒联动还需要 bridge 0.2.0+ 与可选的 [@go-kid/dsh-voice-wake](https://github.com/go-kid/dsh-voice-wake) 插件。
 
 ## 构建与运行
 
@@ -52,12 +53,12 @@ Strip Pulse 把一块 49 英寸级的长条副屏变成安静的桌面驾驶舱�
 cd strip-pulse
 .\scripts\build.ps1                    # 生成 bin\strip-pulse.exe 并跑测试
 # 或者显式构建
-go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.version=0.4.0" -o bin\strip-pulse.exe ./cmd/strip-pulse
+go build -trimpath -tags mygo_noinspector -ldflags "-H=windowsgui -s -w -X main.version=0.5.0" -o bin\strip-pulse.exe ./cmd/strip-pulse
 
 .\bin\strip-pulse.exe                  # 自动选择长条副屏
 ~~~
 
-构建产物是 Windows GUI 子系统程序，不会附带 console。未设置版本的构建显示 0.4.0-dev；发布版用 scripts\build.ps1 -Version 0.4.0。
+构建产物是 Windows GUI 子系统程序，不会附带 console。未设置版本的构建显示 0.5.0-dev；发布版用 scripts\build.ps1 -Version 0.5.0。
 
 > **日常使用不要把本项目构建成 console 程序**，否则界面旁边会多一个终端窗口。本地开发用 go run ./cmd/strip-pulse 即可。
 
@@ -124,13 +125,22 @@ Bridge 是 [integrations/dsh-strip-pulse-bridge](integrations/dsh-strip-pulse-br
 
 Bridge 使用 DSH 0.3 的类型化会话列表和 `ctx.uiWorkspace.openSession`，DSH 升级后需要复核。没有 bridge 或 token 时，Strip Pulse 只在日志里说明 DSH 气泡被禁用，其余功能正常工作。
 
+### 语音唤醒联动（0.5）
+
+安装可选的 [@go-kid/dsh-voice-wake](https://github.com/go-kid/dsh-voice-wake) 插件后，同一个 bridge 会转发轻量的实时语音唤醒状态（`idle`、`listening`、`awake` 和归一化麦克风音量）。只有监听开启时，右侧状态胶囊旁才多一个小气泡 **语音唤醒 · 监听中**；命中唤醒词后变为 **语音唤醒 · 已唤醒**，此时 60 秒 CPU/GPU 曲线会渐变切换成霓虹青/紫的声纹曲线，并且在只唤醒等待指令、发送中、以及发送成功后短暂停留期间保持；停止监听或等待结束后恢复普通负载曲线。只是监听不会点亮曲线。
+
+![Strip Pulse 右上角的语音唤醒监听小气泡](docs/screenshots/voice-wake-listening.png)
+![Strip Pulse 唤醒后的霓虹声纹曲线](docs/screenshots/voice-wake-awake.png)
+
+声纹幅度跟随语音插件上报的归一化麦克风 RMS（最高约 10 Hz）；这个 bridge 只传递状态字符串和音量数值，不传音频。超过 3 秒没有更新状态就会过期，因此关闭 DSH 或停止插件后，曲线会自动回到普通负载图。见 [docs/dsh-integration.md](docs/dsh-integration.md)。
+
 ## 工作方式
 
 ~~~text
 cmd/strip-pulse/         CLI 参数、生命周期、托盘图标/菜单、设置窗口、仪表盘 ui.View、DSH 气泡
 cmd/strip-pulse/assets/  64×64 单色模板托盘图标 PNG
 internal/pulse/          平台遥测 -> 可比较的不可变 Snapshot，1 秒采样器
-internal/dshclient/      DSH 回环 bridge 的认证客户端（/active、/open）
+internal/dshclient/      DSH 回环 bridge 的认证客户端（/active、/open、/voice-wake）
 integrations/dsh-strip-pulse-bridge/  DSH Host + Client bundle（bridge 本体）
 internal/stripui/        显示器选择、WindowOptions、日志、自截屏
 docs/                    架构、性能证据、基准原始数据
@@ -140,6 +150,7 @@ docs/                    架构、性能证据、基准原始数据
 - 所有变化文字、进度条宽度和折线都是信号/绑定属性，只触发受影响元素的重排和重绘。
 - GPU 数据每 2 秒通过 nvidia-smi 刷新一次，子进程窗口隐藏。
 - 另一个 goroutine 每秒拉取 DSH bridge 一次。可比较的气泡快照只含 Session id、标题和状态；bridge 按正在运行优先排序。点击气泡先排队 open-session 请求，再把 DSH 窗口调到前台。
+- 一个轻量的 150 ms 轮询读取 `/voice-wake`。它的状态驱动右上角气泡和 MyGo 逐帧 `wakeui.go` 绘制循环：只有 `awake` 才开始霓虹渐变，等待结束/发送后恢复普通负载图。不保存音频。
 - 默认置底的仪表盘不激活，所以用托盘 **退出** 结束程序；设置窗口的 Esc 仍只关闭设置窗口。传 `--bottom=false` 时仪表盘的 Esc 也可以退出。窗口显示后通过 Win32 HWND_BOTTOM 调用放到普通窗口之下。
 
 更多见 [docs/architecture.md](docs/architecture.md)。
@@ -152,13 +163,15 @@ go vet ./...
 gofmt -w .
 ~~~
 
-测试不开真实窗口：internal/pulse 测试派生字段与实时采样；internal/dshclient 用 httptest 测试认证的 /active 读取和 /open 请求；cmd/strip-pulse 用 ui.NewTester 渲染视图、检查托盘菜单/图标和 DSH 气泡/点击动作，并用替身登录启动 API 测试复选框成功/失败路径。
+测试不开真实窗口：internal/pulse 测试派生字段与实时采样；internal/dshclient 用 httptest 测试认证的 /active、/open、/voice-wake 读取；cmd/strip-pulse 用 ui.NewTester 渲染视图、检查托盘菜单/图标、DSH 气泡/点击动作，以及 listening/awake 小气泡与霓虹声纹状态，并用替身登录启动 API 测试复选框成功/失败路径。
+
+Bridge 另有 Node 测试（Node 20+）：`cd integrations/dsh-strip-pulse-bridge; npm test` 覆盖语音状态接收、CORS、鉴权、/active 快照、非法输入和 3 秒 TTL。
 
 CI 是 Windows GitHub Actions：gofmt、vet、test 和 GUI 子系统构建（[.github/workflows/ci.yml](.github/workflows/ci.yml)）。
 
 ## 状态与路线图
 
-0.4 默认把仪表盘变成始终在下层、不激活的桌面层。它建立在 0.3 的 DSH 实时会话气泡/点击打开、0.2 的托盘/设置/开机自启和 0.1 的仪表盘上；仍是早期公开版本，专注实验用的 3840×1100（175% 缩放，DIP 2194×629）49 英寸长条屏；截图展示的是这个布局。视图会随窗口拉伸，但针对任意长条屏的自动 DIP 缩放尚未实现。
+0.5 新增可选的 DSH 语音唤醒联动：右上角监听小气泡，以及仅在唤醒后点亮、由实时麦克风音量驱动的霓虹声纹。它建立在 0.4 的默认置于最下层的非激活桌面层、0.3 的 DSH 实时会话气泡/点击打开、0.2 的托盘/设置/开机自启和 0.1 的仪表盘上；仍是早期公开版本，专注实验用的 3840×1100（175% 缩放，DIP 2194×629）49 英寸长条屏；截图展示的是这个布局。视图会随窗口拉伸，但针对任意长条屏的自动 DIP 缩放尚未实现。
 
 - 配置文件（刷新间隔、指定显示器、强调色、时钟/时区、隐藏卡片）。
 - 更多设置项（刷新间隔、指定显示器、强调色、时钟/时区、隐藏卡片、DSH 气泡数量限制）、安装包/签名、接入 MyGo 的自动更新。

@@ -15,6 +15,7 @@ world clocks / calendar  ┘                               │
 mygo.Screen.Displays() ──> internal/stripui.PickDisplay ──> WindowOptions (borderless kiosk)
 
 DSH Host bridge /active ──> internal/dshclient poller ──> header bubble signal
+DSH voice-wake /voice-wake ─> 150 ms poller ──> wake signal ──> top-right pill + neon Draw
 header bubble click ──> POST /open ──> DSH Client polls ──> ctx.uiWorkspace.openSession
 ~~~
 
@@ -25,7 +26,7 @@ header bubble click ──> POST /open ──> DSH Client polls ──> ctx.uiWo
 | cmd/strip-pulse | CLI flags, lifecycle, the dashboard `ui.View`, tray icon/menu, and the independent Settings window. |
 | internal/pulse | A 1 s telemetry sampler and one comparable Snapshot value. Contains Windows CPU/memory reads, nvidia-smi polling, calendar/world-clock derivation and 60-sample CPU/GPU history. No MyGo import, easy to test. |
 | internal/stripui | Display listing/picking, borderless WindowOptions, log file setup, `Window.CapturePage` self-screenshot helper. |
-| internal/dshclient | Authenticated client for the DSH loopback bridge: `GET /active` and `POST /open`; standard library only. |
+| internal/dshclient | Authenticated client for the DSH loopback bridge: `GET /active`, `GET /voice-wake` and `POST /open`; standard library only. |
 | integrations/dsh-strip-pulse-bridge | Optional DSH Host + Client bundle: lists running/recent Sessions, keeps the token-protected loopback endpoint, passes a pending open request to `ctx.uiWorkspace.openSession`. |
 
 ## Data flow and thread model
@@ -33,7 +34,9 @@ header bubble click ──> POST /open ──> DSH Client polls ──> ctx.uiWo
 1. `pulse.NewSampler()` reads a CPU baseline. `Sampler.Run(ctx)` is started once from main.
 2. Every second it reads `GetSystemTimes` idle/kernel/user deltas (total = kernel+user; idle is included in kernel), `GlobalMemoryStatusEx`, and builds a new Snapshot. Every second tick it refreshes GPU readings with nvidia-smi; that child is started with `CREATE_NO_WINDOW` and `HideWindow` so no console flashes.
 3. For the native view, another ticker runs in a goroutine and calls `win.Update(func(){ snap.Set(sampler.Snapshot()) })`. **Signals are owned by the UI thread**: `win.Update` posts the write to the UI thread and batches rebinding/painting. Never call `Signal.Set` directly from the sampler goroutine.
-4. The view is built **once**. Texts, bar widths and the chart are bound to the Snapshot signal, so only changed properties cause work. The chart is drawn with `ui.Painter.StrokePolyline`; a `ui.Effect` reads the signal and calls `element.Repaint()`.
+4. The view is built **once**. Texts, bar widths and the chart are bound to the Snapshot signal, so only changed properties cause work. The chart is drawn with `ui.Painter.StrokePolyline`; a `ui.Effect` reads the Snapshot and voice-wake signals and calls `element.Repaint()`.
+5. A 150 ms wake-state poller feeds `dshUI.wake` from `GET /voice-wake`. `cmd/strip-pulse/wakeui.go` keeps the normal load chart unless `state == awake`; then it cross-fades to an animated neon voiceprint (wide low-alpha strokes plus a pale core, `p.RepaintNext()` on the UI thread). It respects `p.ReduceMotion()`, fades out on listening/idle, and stops requesting frames when settled. The `listening` state only shows the small top-right bubble.
+6. The bridge stores the latest voice-wake state in memory for 3 seconds (`VOICE_WAKE_TTL_MS`). `/client/voice-wake` is a CORS POST from the DSH Client; `/voice-wake` is Bearer-protected. Only `state`, normalized `level`, `awakeUntil` and timestamps are shared — no audio or text.
 
 ## Why the Snapshot is comparable
 
@@ -76,3 +79,10 @@ header bubble click ──> POST /open ──> DSH Client polls ──> ctx.uiWo
 - `dshHeader` uses `ui.Show` and `ui.For` inside a pair of spacers between the brand and the status pills. Running bubbles have a lime dot, recent ones a teal dot. There are at most three bubbles plus a `+N` button. Clicking a bubble calls `POST /open`; clicking `+N` only focuses DSH.
 - `focusDSHWindow` enumerates visible Chromium top-level windows for DSH titles (`DeepSeek Harness` or `… — DeepSeek Harness`), calls `ShowWindow(SW_RESTORE)` and `SetForegroundWindow`. The `dsh://open` protocol is a fallback only when no window exists: it did not focus an existing window on this setup. The bridge Host queues a 30-second single-use open request; the DSH Client half polls it every 700 ms and calls `ctx.uiWorkspace.openSession(sessionId)`, then acknowledges it. The `/client/*` endpoints carry no titles or prompts and use local CORS.
 - Tested end-to-end: the installed DSH 0.3.0-rc.4 bridge returned real `/active` rows; clicking the live `探索语音唤起助手功能` bubble changed the DSH window title from `go-kid — DeepSeek Harness` to `探索语音唤起助手功能 — DeepSeek Harness` and foregrounded it. Headless tests cover bubble rendering, both click actions, hidden-when-empty, and `internal/dshclient` with `httptest`.
+
+## Voice wake visuals (0.5)
+
+- `dshUI.wake` is a comparable `ui.Signal[dshclient.VoiceWake]`; the top-right `wakeBubble` renders `语音唤醒 · 监听中` for `listening` and `语音唤醒 · 已唤醒` for `awake` (the bubble exists only while listening/awake).
+- `wakeAnimation` (in `wakeui.go`) stores the cross-fade mix, smoothed level, previous state and last frame time. A state change resets the frame clock; on the first awake frame it requests the next frame even while the mix is still zero. Normal curve opacity is `1 - mix`.
+- The wave has 121 vertically mirrored points, a tapered sine envelope and four mixed carriers, with time-based phase while animated. The amplitude is `(0.10 + 0.90 * level)` of the chart height; `level` comes from the DSH plugin normalized microphone RMS. `p.ReduceMotion()` makes the glow static (no frame loop).
+- Waveform parameters are tuned for the 2194×629 DIP dashboard screenshot; they do not use bitmaps, shaders or external assets. Live bridge-driven captures are `docs/screenshots/voice-wake-listening.png` and `voice-wake-awake.png`.

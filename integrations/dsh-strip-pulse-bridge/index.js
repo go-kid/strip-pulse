@@ -8,10 +8,12 @@ import { join } from 'node:path'
 export const name = 'strip-pulse-bridge'
 export const inject = ['sessionController']
 
-const VERSION = '0.1.0'
+const VERSION = '0.2.0'
 const MAX_JSON_BYTES = 16 * 1024
 const OPEN_REQUEST_TTL_MS = 30_000
 const SESSION_ID_RE = /^[A-Za-z0-9._:-]{1,200}$/
+const VOICE_WAKE_TTL_MS = 3_000
+const VOICE_WAKE_STATES = new Set(['idle', 'listening', 'awake'])
 
 function send(res, status, value, extra = {}) {
   const body = JSON.stringify(value)
@@ -98,6 +100,12 @@ export function apply(ctx, config = {}) {
   // completion moment needed for the short "recently finished" window.
   const lastActiveAt = new Map()
   let pendingOpen = null
+  let voiceWake = null
+
+  function voiceWakeSnapshot(now) {
+    if (voiceWake === null || now - voiceWake.updatedAt > VOICE_WAKE_TTL_MS || voiceWake.state === 'idle') return null
+    return voiceWake
+  }
 
   ctx.on('api-session/status', (sessionId, running) => {
     const at = Date.now()
@@ -138,7 +146,7 @@ export function apply(ctx, config = {}) {
       if (a.state !== b.state) return a.state === 'running' ? -1 : 1
       return (b.lastActiveAt ?? 0) - (a.lastActiveAt ?? 0)
     })
-    return { ok: true, version: VERSION, generatedAt: now, recentSeconds, sessions }
+    return { ok: true, version: VERSION, generatedAt: now, recentSeconds, sessions, voiceWake: voiceWakeSnapshot(now) }
   }
 
   const server = createServer(async (req, res) => {
@@ -151,6 +159,21 @@ export function apply(ctx, config = {}) {
         if (req.method === 'OPTIONS') {
           res.writeHead(204, headers)
           res.end()
+          return
+        }
+        if (pathname === '/client/voice-wake' && req.method === 'POST') {
+          const body = readJson(await readBody(req, 2048))
+          const state = typeof body?.state === 'string' ? body.state : ''
+          if (!VOICE_WAKE_STATES.has(state)) { send(res, 400, { ok: false, error: 'invalid_voice_wake_state' }, headers); return }
+          const rawLevel = typeof body?.level === 'number' && Number.isFinite(body.level) ? body.level : 0
+          const rawAwakeUntil = typeof body?.awakeUntil === 'number' && Number.isFinite(body.awakeUntil) ? body.awakeUntil : 0
+          voiceWake = {
+            state,
+            level: Math.min(1, Math.max(0, rawLevel)),
+            awakeUntil: state === 'awake' ? Math.max(0, Math.floor(rawAwakeUntil)) : 0,
+            updatedAt: Date.now(),
+          }
+          send(res, 202, { ok: true }, headers)
           return
         }
         if (pathname === '/client/open-request' && req.method === 'GET') {
@@ -176,6 +199,11 @@ export function apply(ctx, config = {}) {
       if (pathname === '/active' && req.method === 'GET') {
         if (!authorized(req, token)) { send(res, 401, { ok: false, error: 'unauthorized' }); return }
         send(res, 200, await activePayload())
+        return
+      }
+      if (pathname === '/voice-wake' && req.method === 'GET') {
+        if (!authorized(req, token)) { send(res, 401, { ok: false, error: 'unauthorized' }); return }
+        send(res, 200, { ok: true, voiceWake: voiceWakeSnapshot(Date.now()) })
         return
       }
       if (pathname === '/open' && req.method === 'POST') {

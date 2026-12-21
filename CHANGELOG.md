@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — 2026-12-21
+
+- Add optional DSH voice-wake visual sync through the Strip Pulse bridge: a small top-right listening bubble, an awake bubble, and a neon voiceprint that replaces the 60-second CPU/GPU curves only after the wake phrase is recognised.
+- The voiceprint is drawn in MyGo native UI with layered glow strokes and follows the real normalized microphone RMS; it cross-fades in on awake and fades back to the normal chart after sending/waiting, respecting Reduce Motion.
+- Extend the bridge to 0.2.0 with POST /client/voice-wake, Bearer-protected GET /voice-wake, a voiceWake field in /active, CORS, validation and a 3-second stale-state TTL.
+- Add a 150 ms wake-state poller, /voice-wake client tests, bridge Node tests (ingest, auth, CORS, invalid input, TTL), and wake UI tests with screenshots.
+
+
+# Changelog
+
 ## 0.4.0 — 2026-12-19
 
 - Make the dashboard an always-bottom, non-activating desktop layer by default: `DisableFocus` (WS_EX_NOACTIVATE) plus Win32 `SetWindowPos(HWND_BOTTOM)` on show.

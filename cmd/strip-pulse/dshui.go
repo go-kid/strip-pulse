@@ -31,6 +31,7 @@ func equalDSHData(a, b dshData) bool {
 // dshUI owns the signal feeding the header bubbles and the click actions.
 type dshUI struct {
 	data        *ui.Signal[dshData]
+	wake        *ui.Signal[dshclient.VoiceWake]
 	openSession func(sessionID string)
 	openApp     func()
 }
@@ -38,6 +39,7 @@ type dshUI struct {
 func newDSHUI() *dshUI {
 	return &dshUI{
 		data:        ui.NewSignalFunc(dshData{}, equalDSHData),
+		wake:        ui.NewSignal(dshclient.VoiceWake{}),
 		openSession: func(string) {},
 		openApp:     func() {},
 	}
@@ -77,6 +79,57 @@ func (d *dshUI) attachBridge(baseURL, tokenFile string, win *mygo.Window, ctx co
 	}
 
 	go d.poll(ctx, client, win)
+	go d.pollWake(ctx, client, win)
+}
+
+// pollWake reads a tiny in-memory endpoint faster than the one-second Session
+// poll. It drives the optional top-right wake bubble and voiceprint level.
+func (d *dshUI) pollWake(ctx context.Context, client *dshclient.Client, win *mygo.Window) {
+	ticker := time.NewTicker(150 * time.Millisecond)
+	defer ticker.Stop()
+	var last dshclient.VoiceWake
+	failures := 0
+	lastErr := ""
+	refresh := func() {
+		state, err := client.VoiceWake(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			failures++
+			if msg := err.Error(); msg != lastErr {
+				log.Printf("voice-wake state unavailable: %v", err)
+				lastErr = msg
+			}
+			if failures == 3 && last != (dshclient.VoiceWake{}) {
+				last = dshclient.VoiceWake{}
+				win.Update(func() { d.wake.Set(last) })
+			}
+			return
+		}
+		if lastErr != "" {
+			log.Printf("voice-wake state connected")
+			lastErr = ""
+		}
+		failures = 0
+		var next dshclient.VoiceWake
+		if state != nil {
+			next = *state
+		}
+		if next != last {
+			last = next
+			win.Update(func() { d.wake.Set(next) })
+		}
+	}
+	refresh()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			refresh()
+		}
+	}
 }
 
 func (d *dshUI) poll(ctx context.Context, client *dshclient.Client, win *mygo.Window) {

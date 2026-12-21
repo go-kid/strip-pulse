@@ -19,7 +19,7 @@ import (
 	"github.com/go-kid/strip-pulse/internal/stripui"
 )
 
-var version = "0.4.0-dev"
+var version = "0.5.0-dev"
 
 var (
 	colBg     = s.Hex("#080d12")
@@ -79,6 +79,7 @@ func header(mode string, dsh *dshUI) {
 		ui.Spacer()
 		dshHeader(dsh)
 		ui.Spacer()
+		wakeBubble(dsh.wake)
 		pill("本机数据 · 1 秒刷新", colLime)
 		pill("MYGO · "+mode, colPurple)
 	})
@@ -209,7 +210,7 @@ func drawSparkline(p *ui.Painter, r ui.Rect, v pulse.Snapshot, cpuColor, gpuColo
 	p.StrokePolyline(cpuPts, 2, cpuColor)
 }
 
-func vitalsPanel(snap *ui.Signal[pulse.Snapshot]) {
+func vitalsPanel(snap *ui.Signal[pulse.Snapshot], dsh *dshUI) {
 	card := s.Of(
 		s.Height(s.Fill), s.Padding(30, 30, 26, 30), s.Radius(28),
 		s.Background(colCard), s.BorderWidth(1), s.BorderColor(colBorder),
@@ -242,27 +243,47 @@ func vitalsPanel(snap *ui.Signal[pulse.Snapshot]) {
 
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Margin(18, 0, 0, 0)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text("负载曲线").Style(s.FontSize(13), s.LetterSpacing(0.6), s.TextColor(s.Hex("#b4bdc1")), s.NoWrap(true))
-				ui.Text("最近 60 秒").Style(s.FontSize(11), s.LetterSpacing(0.4), s.TextColor(colFaint), s.NoWrap(true))
+				ui.Text(func() string {
+					if dsh.wake.Get().State == "awake" {
+						return "声纹脉冲"
+					}
+					return "负载曲线"
+				}).Style(s.FontSize(13), s.LetterSpacing(0.6), s.TextColor(s.Hex("#b4bdc1")), s.NoWrap(true))
+				ui.Text(func() string {
+					if dsh.wake.Get().State == "awake" {
+						return "AI VOICE WAKE · LIVE"
+					}
+					return "最近 60 秒"
+				}).Style(s.FontSize(11), s.LetterSpacing(0.4), s.TextColor(colFaint), s.NoWrap(true))
 			})
-			ui.Row().Style(s.Gap(14), s.Align(s.Center)).Children(func() {
-				ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-					ui.Box().Style(s.Width(5), s.Height(5), s.Radius(3), s.Background(colLime))
-					ui.Text("CPU").Style(monoFont, s.FontSize(9), s.LetterSpacing(1), s.TextColor(colMuted))
+			ui.Show(func() bool { return dsh.wake.Get().State != "awake" }, func() {
+				ui.Row().Style(s.Gap(14), s.Align(s.Center)).Children(func() {
+					ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+						ui.Box().Style(s.Width(5), s.Height(5), s.Radius(3), s.Background(colLime))
+						ui.Text("CPU").Style(monoFont, s.FontSize(9), s.LetterSpacing(1), s.TextColor(colMuted))
+					})
+					ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+						ui.Box().Style(s.Width(5), s.Height(5), s.Radius(3), s.Background(colAqua))
+						ui.Text("GPU").Style(monoFont, s.FontSize(9), s.LetterSpacing(1), s.TextColor(colMuted))
+					})
 				})
-				ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-					ui.Box().Style(s.Width(5), s.Height(5), s.Radius(3), s.Background(colAqua))
-					ui.Text("GPU").Style(monoFont, s.FontSize(9), s.LetterSpacing(1), s.TextColor(colMuted))
+			})
+			ui.Show(func() bool { return dsh.wake.Get().State == "awake" }, func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Box().Style(s.Width(5), s.Height(5), s.Radius(3), s.Background(colWakePink))
+					ui.Text("大肥鱼 · 已唤醒").Style(monoFont, s.FontSize(9), s.LetterSpacing(1), s.TextColor(colWakePink), s.NoWrap(true))
 				})
 			})
 		})
 
 		var chart ui.Element
+		var wakeAnim wakeAnimation
 		ui.Box().Ref(&chart).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(60), s.Margin(8, 0, 0, 0)).Draw(func(p *ui.Painter, r ui.Rect) {
-			drawSparkline(p, r, snap.Peek(), colLime, colAqua)
+			wakeAnim.draw(p, r, snap.Peek(), dsh.wake.Peek())
 		})
 		ui.Effect(func() {
 			snap.Get()
+			dsh.wake.Get()
 			chart.Repaint()
 		})
 	})
@@ -369,7 +390,7 @@ func view(snap *ui.Signal[pulse.Snapshot], dsh *dshUI) {
 		header("NATIVE UI", dsh)
 		ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.Gap(22), s.Align(s.Stretch)).Children(func() {
 			timePanel(snap)
-			vitalsPanel(snap)
+			vitalsPanel(snap, dsh)
 			aheadPanel(snap)
 		})
 		footer(snap, "NATIVE UI")

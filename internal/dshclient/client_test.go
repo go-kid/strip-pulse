@@ -66,3 +66,35 @@ func TestRequestOpenSendsSessionID(t *testing.T) {
 		t.Fatalf("body sessionId = %q", gotBody["sessionId"])
 	}
 }
+func TestVoiceWakeRead(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/voice-wake" || r.Method != http.MethodGet {
+			t.Errorf("request = %s %s, want GET /voice-wake", r.Method, r.URL.Path)
+		}
+		if got, want := r.Header.Get("Authorization"), "Bearer test-token"; got != want {
+			t.Errorf("Authorization = %q, want %q", got, want)
+		}
+		_, _ = io.WriteString(w, `{"ok":true,"voiceWake":{"state":"awake","level":0.75,"awakeUntil":123,"updatedAt":456}}`)
+	}))
+	defer server.Close()
+	client := &Client{baseURL: server.URL, token: "test-token", http: server.Client()}
+	got, err := client.VoiceWake(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || *got != (VoiceWake{State: "awake", Level: 0.75, AwakeUntil: 123, UpdatedAt: 456}) {
+		t.Fatalf("voiceWake = %+v", got)
+	}
+}
+
+func TestVoiceWakeIdleIsNil(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"ok":true,"voiceWake":null}`)
+	}))
+	defer server.Close()
+	client := &Client{baseURL: server.URL, token: "test-token", http: server.Client()}
+	got, err := client.VoiceWake(context.Background())
+	if err != nil || got != nil {
+		t.Fatalf("voiceWake = %+v, err = %v; want nil, nil", got, err)
+	}
+}
